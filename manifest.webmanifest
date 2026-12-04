@@ -1,0 +1,26 @@
+{
+ "name": "Mantenimiento SFP CR 70",
+ "short_name": "SFP CR 70",
+ "lang": "es",
+ "description": "App privada de mantenimiento.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#eef1f4",
+ "theme_color": "#17202a",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
