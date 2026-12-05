@@ -1,0 +1,3 @@
+Respaldo cifrado del proyecto (AES-256-GCM, clave PBKDF2-SHA256 de 600000 iteraciones).
+Se abre con descifrar.py y la contraseña de la app:
+python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 respaldo.enc.01 respaldo.enc.02
