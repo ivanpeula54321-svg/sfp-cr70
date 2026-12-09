@@ -38,7 +38,7 @@ button:disabled{opacity:.6}
   <div id="diag" style="margin-top:14px;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--muted)"></div>
 </main>
 <script>
-const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'p65';
+const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'p66';
 const $ = (s) => document.querySelector(s), msg = $('#msg');
 const say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -106,7 +106,7 @@ navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', (
 })();
 
 // Línea de diagnóstico para soporte: qué paso falla en este teléfono.
-const D = { v: 'p65', sw: 'serviceWorker' in navigator ? 'si' : 'no', modo: (matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'app' : 'web' };
+const D = { v: 'p66', sw: 'serviceWorker' in navigator ? 'si' : 'no', modo: (matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'app' : 'web' };
 const diag = () => { D.ctrl = navigator.serviceWorker && navigator.serviceWorker.controller ? 'si' : 'no'; $('#diag').textContent = Object.entries(D).map(([k, v]) => k + ':' + v).join(' · '); };
 window.addEventListener('error', (e) => { D.err = (e.message || '').slice(0, 60); diag(); });
 setInterval(diag, 1000); diag();
