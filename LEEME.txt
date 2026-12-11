@@ -3,3 +3,7 @@ Se abre con descifrar.py y la contraseña de la app:
 python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 respaldo.enc.01
 
 Contenido (versión 160, 2026-12-11): app (SFP CR 70 y Mirpack MIR-400 v160), cad, herramientas/pwa (scripts de publicación) y herramientas/pruebas (scripts de Playwright).
+
+Versión profesional, fase 1 (2026-12-11): pro.enc.* es un git bundle cifrado del proyecto Vite + React. Se abre igual:
+python3 -I descifrar.py <fichero_contraseña> pro.bundle pro.enc.00
+git clone pro.bundle mantenimiento-maquinas
