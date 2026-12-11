@@ -3,11 +3,11 @@
 // La clave sale de la contraseña (PBKDF2-SHA256) y se guarda solo en este teléfono (IndexedDB, como bytes).
 // Con la clave, este worker descifra cada archivo al pedirlo; sin ella, solo se ve la pantalla de contraseña.
 // Los nombres de los .bin dependen del contenido: al actualizar solo se descargan los archivos que cambian.
-const VERSION = 'p67';
+const VERSION = 'p68';
 const PUB = ["index.html", "e/index.bin", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "lib/three.min.js", "lib/OrbitControls.js", "lib/GLTFLoader.js", "lib/meshopt_decoder.js", "lib/RoomEnvironment.js"];                                  // públicos: pantalla de contraseña, iconos, three.js, índice cifrado
 const PUBC = 'sfp-cr70-priv-pub-' + VERSION;          // públicos de esta versión
 const BLOBC = 'sfp-cr70-priv-blobs';                  // cifrados, compartidos entre versiones
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', mp3: 'audio/mpeg', txt: 'text/plain; charset=utf-8' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', png: 'image/png', mp3: 'audio/mpeg', jpg: 'image/jpeg', txt: 'text/plain; charset=utf-8' };
 const SCOPE = new URL(self.registration.scope).pathname;
 const enc = (s) => new TextEncoder().encode(s);
 
@@ -159,7 +159,7 @@ self.addEventListener('fetch', (e) => {
         if (req.mode !== 'navigate') return new Response('', { status: 503 });
       }
     }
-    if (rel === 'app.html' || rel === '') rel = 'index.html';        // sin clave: pantalla de contraseña
+    if (rel === 'app.html' || rel === '' || (req.mode === 'navigate' && rel.endsWith('.html'))) rel = 'index.html';        // sin clave: pantalla de contraseña
     const c = await caches.open(PUBC);
     if (rel === 'e/index.bin') {                                       // la pantalla de contraseña comprueba con el índice publicado
       try { const r = await fetch(req); if (r.ok) return r; } catch (err) {}
