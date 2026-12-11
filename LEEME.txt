@@ -1,3 +1,5 @@
 Respaldo cifrado del proyecto (AES-256-GCM, clave PBKDF2-SHA256 de 600000 iteraciones).
 Se abre con descifrar.py y la contraseña de la app:
-python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 respaldo.enc.01 respaldo.enc.02
+python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 respaldo.enc.01
+
+Contenido (versión 160, 2026-12-11): app (SFP CR 70 y Mirpack MIR-400 v160), cad, herramientas/pwa (scripts de publicación) y herramientas/pruebas (scripts de Playwright).
