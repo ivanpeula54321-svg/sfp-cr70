@@ -1,9 +1,9 @@
 Respaldo cifrado del proyecto (AES-256-GCM, clave PBKDF2-SHA256 de 600000 iteraciones).
-Se abre con descifrar.py y la contraseña de la app:
+Se abre con descifrar.py y la contraseña de la app (la misma de GitHub Pages):
 python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 respaldo.enc.01
 
-Contenido (versión 160, 2026-12-11): app (SFP CR 70 y Mirpack MIR-400 v160), cad, herramientas/pwa (scripts de publicación) y herramientas/pruebas (scripts de Playwright).
+Contenido (versión 161, 2026-12-11): app (SFP CR 70 y Mirpack MIR-400 v161), cad, herramientas/pwa (scripts de publicación; build_private_mir.py publica las dos máquinas en GitHub Pages) y herramientas/pruebas (scripts de Playwright).
 
-Versión profesional, fase 1 (2026-12-11): pro.enc.* es un git bundle cifrado del proyecto Vite + React. Se abre igual:
+Versión profesional, fase 2 en curso (2026-12-11): pro.enc.* es un git bundle cifrado del proyecto Vite + React. Se abre igual:
 python3 -I descifrar.py <fichero_contraseña> pro.bundle pro.enc.00
 git clone pro.bundle mantenimiento-maquinas
