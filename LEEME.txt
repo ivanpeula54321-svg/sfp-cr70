@@ -4,6 +4,6 @@ python3 -I descifrar.py <fichero_contraseña> respaldo.tar.gz respaldo.enc.00 re
 
 Contenido (versión 161, 2026-12-11): app (SFP CR 70 y Mirpack MIR-400 v161), cad, herramientas/pwa (scripts de publicación; build_private_mir.py publica las dos máquinas en GitHub Pages) y herramientas/pruebas (scripts de Playwright).
 
-Versión profesional, fase 2 en curso (2026-12-11): pro.enc.* es un git bundle cifrado del proyecto Vite + React. Se abre igual:
+Versión profesional, fase 2 terminada, con el agente nueva-maquina (2026-12-11): pro.enc.* es un git bundle cifrado del proyecto Vite + React. Se abre igual:
 python3 -I descifrar.py <fichero_contraseña> pro.bundle pro.enc.00
 git clone pro.bundle mantenimiento-maquinas
