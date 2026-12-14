@@ -1,0 +1,120 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12171d"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png"><link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mantenimiento">
+<meta name="robots" content="noindex, nofollow">
+<title>Mantenimiento</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#17202a;--muted:#5b6672;--line:#d3d9e0;--accent:#e07a00;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#11161c;--panel:#1b232c;--ink:#e8edf2;--muted:#9aa6b2;--line:#2c3845;--accent:#ff9a2e;--err:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 24px}
+h1{font-size:24px;margin:0 0 4px}
+p{margin:0 0 18px;color:var(--muted)}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type=password],input[type=text]{width:100%;font-size:18px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.rec{display:flex;gap:10px;align-items:center;font-weight:400;margin-top:14px}
+.rec input{width:22px;height:22px}
+button{margin-top:14px;width:100%;font-size:17px;font-weight:600;padding:13px;border:0;border-radius:10px;background:var(--accent);color:#fff}
+button:disabled{opacity:.6}
+#msg{min-height:22px;margin-top:12px;font-size:15px}
+#msg.err{color:var(--err)}
+</style></head><body>
+<main>
+  <h1>Mantenimiento</h1>
+  <p>App privada. Escribe la contraseña de la app de mantenimiento.</p>
+  <form id="f" autocomplete="off" style="display:none">
+    <label for="pw">Contraseña</label>
+    <div style="display:flex;gap:8px"><input id="pw" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    <button id="ver" type="button" style="margin:0;width:auto;padding:0 14px;background:var(--line);color:var(--ink)">Ver</button></div>
+    <label class="rec"><input id="rec" type="checkbox" checked> Recordar en este móvil</label>
+    <button id="go" type="submit">Entrar</button>
+  </form>
+  <div id="msg" role="status"></div>
+</main>
+<script>
+// La clave sale de la contraseña con PBKDF2-SHA256 (la misma sal y vueltas que la app antigua) y se guarda solo en este móvil (IndexedDB).
+// «Recordar»: en la misma ranura que la app antigua, sin caducidad. Sin marcar: 12 horas.
+const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'n1880e39da5', HORAS = 12;
+const $ = (s) => document.querySelector(s), msg = $('#msg');
+const say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const norm = (p) => p.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function db() {
+  return new Promise((ok, ko) => { const r = indexedDB.open('sfp-cr70', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+}
+async function put(v, k) {
+  const d = await db();
+  await new Promise((ok, ko) => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); t.onabort = () => ko(t.error || new Error('guardado cancelado')); });
+  d.close();
+}
+async function get(k) {
+  const d = await db();
+  const v = await new Promise((ok) => { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
+  d.close(); return v;
+}
+async function has() {
+  if (await get('key')) return true;
+  const t = await get('nueva-tmp');
+  return !!(t && t.exp > Date.now());
+}
+async function check(key) {
+  let r;
+  try { r = await fetch('e/index.bin', { cache: 'no-cache' }); } catch (e) { return 'red'; }
+  if (!r.ok) return 'red ' + r.status;
+  const b = await r.arrayBuffer();
+  try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: new TextEncoder().encode('nueva-index:' + VER) }, key, b.slice(12)); return 'ok'; }
+  catch (e) { return 'mala'; }
+}
+async function worker() { const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; return reg; }
+const abrir = async () => {
+  const reg = await navigator.serviceWorker.ready;
+  (navigator.serviceWorker.controller || reg.active).postMessage({ type: 'unlock' });
+};
+navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', (e) => {
+  const d = e.data || {};
+  if (d.type === 'progress') say('Guardando la app en el móvil: ' + d.done + ' de ' + d.total + ' archivos');
+  if (d.type === 'ready') { say('Lista. Abriendo…'); location.reload(); }
+  if (d.type === 'locked') { $('#f').style.display = ''; $('#go').disabled = false; say('No se pudo abrir. Escribe la contraseña otra vez.', true); }
+});
+(async () => {
+  if (!('serviceWorker' in navigator) || !window.crypto || !crypto.subtle) { say('Este navegador no puede abrir la app. Usa Safari o Chrome actualizados.', true); return; }
+  try {
+    await worker();
+    const n = +(sessionStorage.getItem('nueva-r') || 0);
+    if (await has() && n < 2) {     // clave ya guardada: abre sin pedir la contraseña (2 intentos)
+      sessionStorage.setItem('nueva-r', String(n + 1));
+      say('Abriendo…'); await abrir();
+      setTimeout(() => location.reload(), navigator.serviceWorker.controller ? 1500 : 3000);
+      return;
+    }
+  } catch (e) { say('No se pudo preparar la app sin conexión: ' + e.message, true); }
+  $('#f').style.display = '';
+})();
+$('#ver').addEventListener('click', () => { const i = $('#pw'); i.type = i.type === 'password' ? 'text' : 'password'; $('#ver').textContent = i.type === 'password' ? 'Ver' : 'Ocultar'; });
+$('#f').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const pw = $('#pw').value;
+  if (!norm(pw)) return;
+  $('#go').disabled = true; say('Comprobando…');
+  try {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(pw)), 'PBKDF2', false, ['deriveBits']);
+    const raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64(SALT), iterations: ITER, hash: 'SHA-256' }, base, 256));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const ok = await check(key);
+    if (ok === 'mala') { say('Contraseña incorrecta.', true); $('#go').disabled = false; return; }
+    if (ok !== 'ok') { say('No se pudo descargar la app (' + ok + '). Comprueba la conexión y vuelve a probar.', true); $('#go').disabled = false; return; }
+    if ($('#rec').checked) await put(raw, 'key'); else await put({ raw, exp: Date.now() + HORAS * 3600e3 }, 'nueva-tmp');
+    sessionStorage.removeItem('nueva-r');
+    try { navigator.storage && navigator.storage.persist && await navigator.storage.persist(); } catch (e) {}
+    await worker();
+    say('Contraseña correcta. Guardando la app en el móvil…');
+    await abrir();
+  } catch (e) { say('Error: ' + e.message, true); $('#go').disabled = false; }
+});
+</script>
+</body></html>
