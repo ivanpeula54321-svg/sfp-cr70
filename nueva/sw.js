@@ -1,10 +1,11 @@
 // Service worker de la app nueva cifrada (sfp-cr70/nueva/). Lo escribe scripts/publicar/cifrar_nueva.py.
 // Cada fichero de la app está cifrado con AES-256-GCM en e/<nombre>.bin; el índice cifrado e/index.bin da ruta -> nombre.
 // La clave (bytes) está en IndexedDB 'sfp-cr70', la misma ranura que la app antigua: con la clave, este worker descifra cada petición.
-// Precarga (JavaScript, estilos, portadas, miniaturas, modelo entero): se guarda cifrada en 'nueva-blobs' al desbloquear y en cada versión.
-// Dibujos, hojas, modelos por conjunto y locuciones: se guardan descifrados al abrirse en 'dibujos', 'modelos-cad' y 'locuciones',
+// Precarga (página, JavaScript, estilos, fuentes): se guarda cifrada en 'nueva-blobs' al desbloquear y en cada versión.
+// Al desbloquear baja primero lo de la primera pantalla (ix.shell), abre la app y sigue con el resto.
+// Portadas, miniaturas, dibujos, hojas, modelos CAD y locuciones: se guardan descifrados al abrirse en 'dibujos', 'modelos-cad' y 'locuciones',
 // las cachés que lee «Guardar para usar sin conexión» de la app.
-const VERSION = 'ne51cf3a51f';
+const VERSION = 'nb26caa50f5';
 const PUB = ["index.html", "e/index.bin", "manifest.webmanifest"];
 const PUBC = 'nueva-pub-' + VERSION;
 const BLOBC = 'nueva-blobs';
@@ -58,12 +59,16 @@ async function getIndex() {
     const c = await caches.open(PUBC);
     let r = await c.match('e/index.bin');
     if (!r) { r = await fetch('e/index.bin', { cache: 'reload' }); if (!r.ok) return null; await c.put('e/index.bin', r.clone()); }
-    const j = JSON.parse(new TextDecoder().decode(await dec(key, await r.arrayBuffer(), 'nueva-index:' + VERSION)));
-    index = { key, map: j.m, gz: new Set(j.z), pre: j.p };
+    let b = await dec(key, await r.arrayBuffer(), 'nueva-index:' + VERSION);
+    const u8 = new Uint8Array(b, 0, 2);
+    if (u8[0] === 0x1f && u8[1] === 0x8b) b = await gunzip(b);          // índice comprimido
+    const j = JSON.parse(new TextDecoder().decode(b));
+    index = { key, map: j.m, gz: new Set(j.z), pre: j.p, shell: j.s || j.p };
     return index;
   } catch (e) { return null; }
 }
-const unzip = (ix, path, buf) => ix.gz.has(path) ? new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
+const gunzip = (buf) => new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+const unzip = (ix, path, buf) => ix.gz.has(path) ? gunzip(buf) : buf;
 
 // Bytes cifrados de un fichero: de la caché si es de la precarga, si no de la red
 async function cifrado(ix, path) {
@@ -122,24 +127,35 @@ async function tell(msg) {
   for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(msg);
 }
 
-// Guarda la precarga cifrada. strict: falla si falta algún fichero (al instalar una versión nueva).
+// Baja y guarda cifrados los ficheros de la lista que faltan, 8 a la vez. Devuelve cuántos fallaron.
+async function bajar(ix, lista, have, avisar) {
+  const todo = lista.filter((p) => !have.has(SCOPE + 'e/' + ix.map[p] + '.bin'));
+  let ok = 0, bad = 0, i = 0;
+  const obrero = async () => {
+    while (i < todo.length) {
+      const p = todo[i++];
+      try { await file(ix, p); have.add(SCOPE + 'e/' + ix.map[p] + '.bin'); ok++; } catch (e) { bad++; }
+      if (avisar) tell({ type: 'progress', done: ok + bad, total: todo.length });
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, obrero));
+  return bad;
+}
+
+// Guarda la precarga cifrada: primero la primera pantalla (ix.shell) y avisa (ready), luego el resto.
+// strict: falla si falta algún fichero (al instalar una versión nueva).
 let saving = null;
 function saveAll(strict, avisar) {
   if (saving) return saving;
   saving = (async () => {
     const ix = await getIndex();
-    if (!ix) { if (!strict) tell({ type: 'locked' }); return; }
+    if (!ix) { if (avisar) tell({ type: 'locked' }); return; }
     const c = await caches.open(BLOBC);
     const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname));
-    const todo = ix.pre.filter((p) => !have.has(SCOPE + 'e/' + ix.map[p] + '.bin'));
-    let ok = 0, bad = 0;
-    for (let i = 0; i < todo.length; i += 6) {
-      const res = await Promise.allSettled(todo.slice(i, i + 6).map((p) => file(ix, p)));
-      res.forEach((x) => (x.status === 'fulfilled' ? ok++ : bad++));
-      if (avisar) tell({ type: 'progress', done: ok + bad, total: todo.length });
-    }
+    const malos = await bajar(ix, ix.shell, have, avisar);
+    if (avisar) tell(malos ? { type: 'partial', missing: malos } : { type: 'ready' });
+    const bad = await bajar(ix, ix.pre, have, false);           // vuelve a probar los que fallaron
     if (bad && strict) throw new Error(bad + ' archivos sin descargar');
-    if (avisar) tell(bad ? { type: 'partial', missing: bad } : { type: 'ready' });
   })().finally(() => { saving = null; });
   return saving;
 }
@@ -184,6 +200,8 @@ self.addEventListener('fetch', (e) => {
   let rel = decodeURIComponent(url.pathname.slice(SCOPE.length));
   if (req.mode === 'navigate' && (rel === '' || rel === 'index.html')) rel = 'index.html';
   if (rel === 'sw.js') return;
+  // Al abrir la app: si la primera vez se cortó la descarga del resto de la precarga, sigue en segundo plano
+  if (req.mode === 'navigate') e.waitUntil(new Promise((ok) => setTimeout(ok, 3000)).then(() => saveAll(false, false)).catch(() => {}));
   e.respondWith((async () => {
     const ix = await getIndex();
     if (ix && ix.map[rel] && !(rel === 'index.html' && req.mode !== 'navigate')) {

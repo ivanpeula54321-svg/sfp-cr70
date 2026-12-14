@@ -39,7 +39,7 @@ button:disabled{opacity:.6}
 <script>
 // La clave sale de la contraseña con PBKDF2-SHA256 (la misma sal y vueltas que la app antigua) y se guarda solo en este móvil (IndexedDB).
 // «Recordar»: en la misma ranura que la app antigua, sin caducidad. Sin marcar: 12 horas.
-const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'ne51cf3a51f', HORAS = 12;
+const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'nb26caa50f5', HORAS = 12;
 const $ = (s) => document.querySelector(s), msg = $('#msg');
 const say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -62,11 +62,11 @@ async function has() {
   const t = await get('nueva-tmp');
   return !!(t && t.exp > Date.now());
 }
-async function check(key) {
-  let r;
-  try { r = await fetch('e/index.bin', { cache: 'no-cache' }); } catch (e) { return 'red'; }
-  if (!r.ok) return 'red ' + r.status;
-  const b = await r.arrayBuffer();
+// El índice se pide a la vez que PBKDF2 (pedido): con datos móviles la descarga y el cálculo se solapan
+const pedir = () => fetch('e/index.bin', { cache: 'no-cache' }).then((r) => (r.ok ? r.arrayBuffer() : 'red ' + r.status), () => 'red');
+async function check(key, pedido) {
+  const b = await pedido;
+  if (typeof b === 'string') return b;
   try { await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12), additionalData: new TextEncoder().encode('nueva-index:' + VER) }, key, b.slice(12)); return 'ok'; }
   catch (e) { return 'mala'; }
 }
@@ -77,8 +77,9 @@ const abrir = async () => {
 };
 navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', (e) => {
   const d = e.data || {};
-  if (d.type === 'progress') say('Guardando la app en el móvil: ' + d.done + ' de ' + d.total + ' archivos');
+  if (d.type === 'progress') say('Preparando la app: ' + d.done + ' de ' + d.total + ' archivos');
   if (d.type === 'ready') { say('Lista. Abriendo…'); location.reload(); }
+  if (d.type === 'partial') { say('Abriendo (faltan ' + d.missing + ' archivos, se bajarán al usarlos)…'); setTimeout(() => location.reload(), 1500); }
   if (d.type === 'locked') { $('#f').style.display = ''; $('#go').disabled = false; say('No se pudo abrir. Escribe la contraseña otra vez.', true); }
 });
 (async () => {
@@ -101,11 +102,12 @@ $('#f').addEventListener('submit', async (ev) => {
   const pw = $('#pw').value;
   if (!norm(pw)) return;
   $('#go').disabled = true; say('Comprobando…');
+  const pedido = pedir();
   try {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(pw)), 'PBKDF2', false, ['deriveBits']);
     const raw = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: b64(SALT), iterations: ITER, hash: 'SHA-256' }, base, 256));
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-    const ok = await check(key);
+    const ok = await check(key, pedido);
     if (ok === 'mala') { say('Contraseña incorrecta.', true); $('#go').disabled = false; return; }
     if (ok !== 'ok') { say('No se pudo descargar la app (' + ok + '). Comprueba la conexión y vuelve a probar.', true); $('#go').disabled = false; return; }
     if ($('#rec').checked) await put(raw, 'key'); else await put({ raw, exp: Date.now() + HORAS * 3600e3 }, 'nueva-tmp');
