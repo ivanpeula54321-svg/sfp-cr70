@@ -4,7 +4,7 @@
 // Precarga (JavaScript, estilos, portadas, miniaturas, modelo entero): se guarda cifrada en 'nueva-blobs' al desbloquear y en cada versión.
 // Dibujos, hojas, modelos por conjunto y locuciones: se guardan descifrados al abrirse en 'dibujos', 'modelos-cad' y 'locuciones',
 // las cachés que lee «Guardar para usar sin conexión» de la app.
-const VERSION = 'n102e1ece7e';
+const VERSION = 'n3b19b76cd5';
 const PUB = ["index.html", "e/index.bin", "manifest.webmanifest"];
 const PUBC = 'nueva-pub-' + VERSION;
 const BLOBC = 'nueva-blobs';
