@@ -5,7 +5,7 @@
 // Al desbloquear baja primero lo de la primera pantalla (ix.shell), abre la app y sigue con el resto.
 // Portadas, miniaturas, dibujos, hojas, modelos CAD y locuciones: se guardan descifrados al abrirse en 'dibujos', 'modelos-cad' y 'locuciones',
 // las cachés que lee «Guardar para usar sin conexión» de la app.
-const VERSION = 'n75a909a0be';
+const VERSION = 'n44734024e0';
 const PUB = ["index.html", "e/index.bin", "manifest.webmanifest"];
 const PUBC = 'nueva-pub-' + VERSION;
 const BLOBC = 'nueva-blobs';
@@ -29,12 +29,15 @@ async function get(d, k) {
   return new Promise((ok) => { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); });
 }
 const raw = (v) => (v instanceof ArrayBuffer || ArrayBuffer.isView(v) ? v : null);
+// Dibujos, modelos y locuciones están descifrados en estas cachés: se borran al olvidar la clave o al caducar la sesión de 12 horas
+const borrarDescifrado = () => Promise.all(['dibujos', 'modelos-cad', 'locuciones'].map((n) => caches.delete(n))).catch(() => {});
 async function readKey() {
   try {
     const d = await db();
-    let v = await get(d, 'key');
-    if (!v) { const t = await get(d, 'nueva-tmp'); if (t && t.exp > Date.now()) v = t.raw; }
+    let v = await get(d, 'key'), caducada = false;
+    if (!v) { const t = await get(d, 'nueva-tmp'); if (t && t.exp > Date.now()) v = t.raw; else caducada = !!t; }
     d.close();
+    if (caducada) await borrarDescifrado();
     if (!v) return null;
     if (typeof CryptoKey !== 'undefined' && v instanceof CryptoKey) return v;
     return raw(v) ? await crypto.subtle.importKey('raw', v, 'AES-GCM', false, ['decrypt']) : null;
@@ -46,6 +49,7 @@ async function forget() {
     await new Promise((ok) => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').delete('nueva-tmp'); t.objectStore('k').delete('key'); t.oncomplete = ok; t.onerror = ok; t.onabort = ok; });
     d.close();
   } catch (e) {}
+  await borrarDescifrado();
   index = null;
 }
 const dec = (key, buf, aad) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: enc(aad) }, key, buf.slice(12));
