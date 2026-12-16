@@ -39,7 +39,7 @@ button:disabled{opacity:.6}
 <script>
 // La clave sale de la contraseña con PBKDF2-SHA256 (la misma sal y vueltas que la app antigua) y se guarda solo en este móvil (IndexedDB).
 // «Recordar»: en la misma ranura que la app antigua, sin caducidad. Sin marcar: 12 horas.
-const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'n253506235d', HORAS = 12;
+const SALT = '+1B9rpZ8ElyY+77NfiO8gg==', ITER = 600000, VER = 'n2b8fa09c72', HORAS = 12;
 const $ = (s) => document.querySelector(s), msg = $('#msg');
 const say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
