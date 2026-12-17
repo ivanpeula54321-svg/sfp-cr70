@@ -5,7 +5,7 @@
 // Al desbloquear baja primero lo de la primera pantalla (ix.shell), abre la app y sigue con el resto.
 // Portadas, miniaturas, dibujos, hojas, modelos CAD y locuciones: se guardan descifrados al abrirse en 'dibujos', 'modelos-cad' y 'locuciones',
 // las cachés que lee «Guardar para usar sin conexión» de la app.
-const VERSION = 'nad2a4e7e57';
+const VERSION = 'naae6e0ac0e';
 const PUB = ["index.html", "e/index.bin", "manifest.webmanifest"];
 const PUBC = 'nueva-pub-' + VERSION;
 const BLOBC = 'nueva-blobs';
